@@ -17,11 +17,13 @@ const C = {
 const fmt = (n) => Number(n).toFixed(2).replace(".", ",") + " €";
 
 const PRESTATIONS = [
-  { id: "nettoyage", icon: "🧼", label: "Nettoyage de la pierre", desc: "Démoussage, détartrage et nettoyage complet de la stèle et du monument" },
-  { id: "desherbage", icon: "🌿", label: "Désherbage", desc: "Élimination des mauvaises herbes autour et sous la concession" },
-  { id: "fleurs_artificielles", icon: "💐", label: "Fleurs artificielles", desc: "Dépôt d'un bouquet de fleurs artificielles de qualité" },
-  { id: "fleurs_naturelles", icon: "🌸", label: "Fleurs naturelles", desc: "Dépôt de fleurs fraîches de saison" },
-  { id: "photos", icon: "📸", label: "Photos avant/après", desc: "Rapport photo envoyé par SMS ou email après chaque intervention" },
+  { id: "nettoyage", icon: "🧼", label: "Nettoyage de la pierre", desc: "Démoussage, détartrage et nettoyage complet de la stèle et du monument", sup: null },
+  { id: "desherbage", icon: "🌿", label: "Désherbage", desc: "Élimination des mauvaises herbes autour et sous la concession", sup: null },
+  { id: "photos", icon: "📸", label: "Photos avant/après", desc: "Rapport photo envoyé par SMS ou email après chaque intervention", sup: null },
+  { id: "fleurs_artificielles", icon: "💐", label: "Fleurs artificielles", desc: "Dépôt d'un bouquet de fleurs artificielles de qualité", sup: 10 },
+  { id: "fleurs_naturelles", icon: "🌸", label: "Fleurs naturelles", desc: "Dépôt de fleurs fraîches de saison", sup: 15 },
+  { id: "anti_mousse", icon: "🛡️", label: "Traitement anti-mousse", desc: "Produit qui retarde le retour de la mousse et des lichens sur la pierre", sup: 19 },
+  { id: "ravivage", icon: "✍️", label: "Ravivage des inscriptions", desc: "Repeindre les lettres gravées pour les rendre à nouveau lisibles. À partir de 79 €, prix confirmé après photo selon le nombre de lettres", sup: 79, aPartirDe: true },
 ];
 
 // Tarifs par intervention de Michael, confirmés le 26 décembre 2026. Pas de formule annuelle : le ponctuel à 95 € couvre l'intervention unique, notamment pour la Toussaint.
@@ -164,7 +166,7 @@ function Landing({ onStart, config }) {
             ))}
           </div>
           <p style={{ fontSize: 12, color: C.muted, textAlign: "center", marginTop: 20, fontFamily: "system-ui" }}>
-            * Nettoyage de la pierre et désherbage inclus à chaque intervention. Fleurs et photos avant/après en supplément. Abonnements sans engagement, résiliables à tout moment, prélevés à chaque intervention.
+            * Nettoyage de la pierre, désherbage et photos avant/après inclus à chaque intervention. Fleurs, traitement anti-mousse et ravivage des inscriptions en supplément. Abonnements sans engagement, résiliables à tout moment, prélevés à chaque intervention.
           </p>
         </div>
       </div>
@@ -353,18 +355,10 @@ function Reservation({ onBack, config }) {
 
   const togglePrestation = (id) => setPrestations(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id]);
 
-  const fleursSup = (() => {
-    const fn = PRESTATIONS_DATA.find(p => p.id === "fleurs_naturelles");
-    const fa = PRESTATIONS_DATA.find(p => p.id === "fleurs_artificielles");
-    if (prestations.includes("fleurs_naturelles")) return fn?.sup || 15;
-    if (prestations.includes("fleurs_artificielles")) return fa?.sup || 8;
-    return 0;
-  })();
-  const photosSup = (() => {
-    const ph = PRESTATIONS_DATA.find(p => p.id === "photos");
-    return prestations.includes("photos") ? (ph?.sup || 5) : 0;
-  })();
-  const total = formule ? formule.prix + fleursSup + photosSup : 0;
+  const optionsSup = PRESTATIONS_DATA
+    .filter(p => p.sup && prestations.includes(p.id))
+    .reduce((sum, p) => sum + p.sup, 0);
+  const total = formule ? formule.prix + optionsSup : 0;
 
   const canNext = () => {
     if (step === 0) return !!formule && prestations.length > 0;
@@ -502,7 +496,7 @@ _Envoyé depuis cleannet-tombes.vercel.app_`
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {PRESTATIONS_DATA.map(p => {
                 const active = prestations.includes(p.id);
-                const sup = p.sup ? `+${p.sup}€` : "Inclus";
+                const sup = p.sup ? (p.aPartirDe ? `dès +${p.sup}€` : `+${p.sup}€`) : "Inclus";
                 return (
                   <button key={p.id} onClick={() => togglePrestation(p.id)} style={{ border: `1.5px solid ${active ? C.sage : C.border}`, background: active ? C.sageLight : C.white, borderRadius: 6, padding: "12px 16px", cursor: "pointer", display: "flex", alignItems: "center", gap: 12, textAlign: "left" }}>
                     <span style={{ fontSize: 22 }}>{p.icon}</span>
@@ -585,7 +579,7 @@ _Envoyé depuis cleannet-tombes.vercel.app_`
               <p style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "1px", margin: "0 0 14px", fontFamily: "system-ui" }}>Prestation</p>
               {[
                 { label: `Formule ${formule?.label} (par intervention)`, val: fmt(formule?.prix || 0) },
-                ...PRESTATIONS_DATA.filter(p => p.sup && prestations.includes(p.id)).map(p => ({ label: p.label, val: "+" + fmt(p.sup) })),
+                ...PRESTATIONS_DATA.filter(p => p.sup && prestations.includes(p.id)).map(p => ({ label: p.label, val: (p.aPartirDe ? "dès +" : "+") + fmt(p.sup) })),
               ].map(r => (
                 <div key={r.label} style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 14, fontFamily: "system-ui" }}>
                   <span style={{ color: C.muted }}>{r.label}</span>
@@ -814,9 +808,11 @@ function Admin({ onBack }) {
         prestations: [
           { id:"nettoyage", icon:"🧼", label:"Nettoyage de la pierre", desc:"Démoussage, détartrage et nettoyage complet", sup:null },
           { id:"desherbage", icon:"🌿", label:"Désherbage", desc:"Élimination des mauvaises herbes", sup:null },
-          { id:"fleurs_artificielles", icon:"💐", label:"Fleurs artificielles", desc:"Dépôt d'un bouquet de fleurs artificielles", sup:8 },
+          { id:"photos", icon:"📸", label:"Photos avant/après", desc:"Rapport photo envoyé par SMS ou email", sup:null },
+          { id:"fleurs_artificielles", icon:"💐", label:"Fleurs artificielles", desc:"Dépôt d'un bouquet de fleurs artificielles", sup:10 },
           { id:"fleurs_naturelles", icon:"🌸", label:"Fleurs naturelles", desc:"Dépôt de fleurs fraîches de saison", sup:15 },
-          { id:"photos", icon:"📸", label:"Photos avant/après", desc:"Rapport photo envoyé par SMS ou email", sup:5 },
+          { id:"anti_mousse", icon:"🛡️", label:"Traitement anti-mousse", desc:"Produit qui retarde le retour de la mousse et des lichens", sup:19 },
+          { id:"ravivage", icon:"✍️", label:"Ravivage des inscriptions", desc:"Repeindre les lettres gravées. À partir de 79 €, prix confirmé après photo", sup:79, aPartirDe:true },
         ],
         cimetieres: [
           "Cimetière d'Antibes — Avenue du Docteur Donat",
@@ -1345,9 +1341,11 @@ const DEFAULT_CONFIG = {
   prestations: [
     { id:"nettoyage", icon:"🧼", label:"Nettoyage de la pierre", desc:"Démoussage, détartrage et nettoyage complet", sup:null },
     { id:"desherbage", icon:"🌿", label:"Désherbage", desc:"Élimination des mauvaises herbes", sup:null },
-    { id:"fleurs_artificielles", icon:"💐", label:"Fleurs artificielles", desc:"Dépôt d'un bouquet de fleurs artificielles", sup:8 },
+    { id:"photos", icon:"📸", label:"Photos avant/après", desc:"Rapport photo envoyé par SMS ou email", sup:null },
+    { id:"fleurs_artificielles", icon:"💐", label:"Fleurs artificielles", desc:"Dépôt d'un bouquet de fleurs artificielles", sup:10 },
     { id:"fleurs_naturelles", icon:"🌸", label:"Fleurs naturelles", desc:"Dépôt de fleurs fraîches de saison", sup:15 },
-    { id:"photos", icon:"📸", label:"Photos avant/après", desc:"Rapport photo envoyé par SMS ou email", sup:5 },
+    { id:"anti_mousse", icon:"🛡️", label:"Traitement anti-mousse", desc:"Produit qui retarde le retour de la mousse et des lichens", sup:19 },
+    { id:"ravivage", icon:"✍️", label:"Ravivage des inscriptions", desc:"Repeindre les lettres gravées. À partir de 79 €, prix confirmé après photo", sup:79, aPartirDe:true },
   ],
   cimetieres: [
     "Cimetière d'Antibes — Avenue du Docteur Donat",
