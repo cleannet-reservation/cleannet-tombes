@@ -34,9 +34,15 @@ const FORMULES = [
   { id: "semestriel", label: "Semestriel", desc: "1 intervention / 6 mois", prix: 90, badge: null },
 ];
 
-// Nombre d'interventions par an selon la formule (pour le prix mensuel affiché)
-const PASSAGES_PAR_AN = { mensuel: 12, bimestriel: 6, trimestriel: 4, semestriel: 2 };
-const prixParMois = (f) => PASSAGES_PAR_AN[f.id] ? (f.prix * PASSAGES_PAR_AN[f.id]) / 12 : null;
+// Rythme de prélèvement Stripe : le client est prélevé du prix de l'intervention,
+// à chaque intervention (vérifié dans Stripe le 26 décembre 2026).
+const RYTHME_PRELEVEMENT = {
+  mensuel: "prélevé chaque mois",
+  bimestriel: "prélevé tous les 2 mois",
+  trimestriel: "prélevé tous les 3 mois",
+  semestriel: "prélevé tous les 6 mois",
+};
+const rythmePrelevement = (f) => RYTHME_PRELEVEMENT[f.id] || null;
 
 const CIMETIERES = [
   "Cimetière d'Antibes — Avenue du Docteur Donat",
@@ -76,6 +82,7 @@ function Landing({ onStart, config }) {
   const formules = config?.formules || FORMULES;
   const prestations = config?.prestations || PRESTATIONS;
   const cimetieres = config?.cimetieres || CIMETIERES;
+  const whatsappNum = config?.whatsapp || "33612922048";
   const [galeriePhotos, setGaleriePhotos] = useState([]);
 
   useEffect(() => {
@@ -130,7 +137,7 @@ function Landing({ onStart, config }) {
       <div style={{ background: C.sageLight, padding: "56px 24px" }}>
         <div style={{ maxWidth: 800, margin: "0 auto" }}>
           <h2 style={{ fontSize: 26, fontWeight: 400, textAlign: "center", marginBottom: 8 }}>Formules d'entretien</h2>
-          <p style={{ color: C.muted, textAlign: "center", fontSize: 14, margin: "0 0 40px", fontFamily: "system-ui" }}>À partir de {Math.min(...formules.map(f => f.prix))}€ par intervention · Abonnement prélevé chaque mois, sans engagement</p>
+          <p style={{ color: C.muted, textAlign: "center", fontSize: 14, margin: "0 0 40px", fontFamily: "system-ui" }}>À partir de {Math.min(...formules.map(f => f.prix))}€ par intervention · Abonnement sans engagement, prélevé à chaque intervention</p>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: 12 }}>
             {formules.map(f => (
               <div key={f.id} style={{ background: C.white, border: `1px solid ${C.border}`, borderRadius: 6, padding: "20px 16px", textAlign: "center", position: "relative" }}>
@@ -139,16 +146,25 @@ function Landing({ onStart, config }) {
                 <div style={{ fontSize: 12, color: C.muted, fontFamily: "system-ui", marginBottom: 12 }}>{f.desc}</div>
                 <div style={{ fontSize: 24, fontWeight: 700, color: C.sage }}>{f.prix}€</div>
                 <div style={{ fontSize: 11, color: C.muted, fontFamily: "system-ui" }}>par intervention</div>
-                {prixParMois(f) !== null && (
+                {rythmePrelevement(f) && (
                   <div style={{ fontSize: 12, color: C.sage, fontFamily: "system-ui", marginTop: 6, fontWeight: 600 }}>
-                    soit {fmt(prixParMois(f))} / mois
+                    {f.prix}€ {rythmePrelevement(f)}
                   </div>
+                )}
+                {f.id === "ponctuel" && (
+                  <a
+                    href={`https://wa.me/${whatsappNum}?text=${encodeURIComponent(`Bonjour, je souhaite une intervention ponctuelle d'entretien de tombe (${f.prix}€). Pouvez-vous me dire vos disponibilités ? Merci.`)}`}
+                    target="_blank" rel="noopener noreferrer"
+                    style={{ display: "inline-block", marginTop: 12, background: "#25D366", color: C.white, borderRadius: 4, padding: "10px 16px", fontSize: 13, fontWeight: 700, fontFamily: "system-ui", textDecoration: "none" }}
+                  >
+                    📲 Demander sur WhatsApp
+                  </a>
                 )}
               </div>
             ))}
           </div>
           <p style={{ fontSize: 12, color: C.muted, textAlign: "center", marginTop: 20, fontFamily: "system-ui" }}>
-            * Nettoyage de la pierre et désherbage inclus à chaque intervention. Fleurs et photos avant/après en supplément. Abonnements prélevés chaque mois, sans engagement, résiliables à tout moment.
+            * Nettoyage de la pierre et désherbage inclus à chaque intervention. Fleurs et photos avant/après en supplément. Abonnements sans engagement, résiliables à tout moment, prélevés à chaque intervention.
           </p>
         </div>
       </div>
@@ -271,6 +287,16 @@ function Landing({ onStart, config }) {
         </button>
         <p style={{ color: "rgba(255,255,255,0.7)", fontSize: 12, marginTop: 16, fontFamily: "system-ui" }}>📞 06 12 92 20 48 · cleannet06600@gmail.com</p>
       </div>
+
+      {/* Bouton WhatsApp flottant */}
+      <a
+        href={`https://wa.me/${whatsappNum}?text=${encodeURIComponent("Bonjour, je souhaite des renseignements sur l'entretien d'une tombe. Merci.")}`}
+        target="_blank" rel="noopener noreferrer"
+        aria-label="Nous contacter sur WhatsApp"
+        style={{ position: "fixed", right: 18, bottom: 18, zIndex: 50, background: "#25D366", color: C.white, borderRadius: 28, padding: "13px 20px", fontSize: 14, fontWeight: 700, fontFamily: "system-ui", textDecoration: "none", boxShadow: "0 4px 16px rgba(0,0,0,0.25)", display: "flex", alignItems: "center", gap: 8 }}
+      >
+        <span style={{ fontSize: 18 }}>📲</span> WhatsApp
+      </a>
 
       {/* MENTIONS LÉGALES */}
       <div style={{ background: "#1A1A1A", padding: "40px 24px" }}>
@@ -451,7 +477,7 @@ _Envoyé depuis cleannet-tombes.vercel.app_`
         {step === 0 && (
           <>
             <h2 style={{ fontSize: 22, fontWeight: 400, margin: "0 0 6px" }}>Choisissez votre formule</h2>
-            <p style={{ color: C.muted, fontSize: 13, margin: "0 0 24px", fontFamily: "system-ui" }}>Intervention unique ou abonnement prélevé chaque mois, sans engagement</p>
+            <p style={{ color: C.muted, fontSize: 13, margin: "0 0 24px", fontFamily: "system-ui" }}>Intervention unique ou abonnement sans engagement, prélevé à chaque intervention</p>
             <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 32 }}>
               {FORMULES_DATA.map(f => (
                 <button key={f.id} onClick={() => setFormule(f)} style={{ border: `1.5px solid ${formule?.id === f.id ? C.sage : C.border}`, background: formule?.id === f.id ? C.sageLight : C.white, borderRadius: 6, padding: "14px 18px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between", textAlign: "left" }}>
@@ -462,8 +488,8 @@ _Envoyé depuis cleannet-tombes.vercel.app_`
                   <div style={{ textAlign: "right" }}>
                     <div style={{ fontSize: 20, fontWeight: 700, color: C.sage }}>{f.prix}€</div>
                     <div style={{ fontSize: 11, color: C.muted, fontFamily: "system-ui" }}>par intervention</div>
-                    {prixParMois(f) !== null && (
-                      <div style={{ fontSize: 12, color: C.sage, fontFamily: "system-ui", fontWeight: 600 }}>soit {fmt(prixParMois(f))} / mois</div>
+                    {rythmePrelevement(f) && (
+                      <div style={{ fontSize: 12, color: C.sage, fontFamily: "system-ui", fontWeight: 600 }}>{f.prix}€ {rythmePrelevement(f)}</div>
                     )}
                     {f.badge && <div style={{ fontSize: 10, background: C.sage, color: C.white, padding: "2px 8px", borderRadius: 20, fontFamily: "system-ui", marginTop: 4, display: "inline-block" }}>{f.badge}</div>}
                   </div>
@@ -570,10 +596,10 @@ _Envoyé depuis cleannet-tombes.vercel.app_`
                 <span>Total par intervention</span>
                 <span style={{ color: C.sage }}>{fmt(total)}</span>
               </div>
-              {formule && prixParMois(formule) !== null && (
+              {formule && rythmePrelevement(formule) && (
                 <div style={{ display: "flex", justifyContent: "space-between", paddingTop: 6, fontSize: 13, fontFamily: "system-ui" }}>
-                  <span style={{ color: C.muted }}>Prélevé chaque mois (sans engagement)</span>
-                  <span style={{ fontWeight: 600, color: C.sage }}>{fmt((total * PASSAGES_PAR_AN[formule.id]) / 12)} / mois</span>
+                  <span style={{ color: C.muted }}>Prélèvement (sans engagement)</span>
+                  <span style={{ fontWeight: 600, color: C.sage }}>{fmt(total)} {rythmePrelevement(formule)}</span>
                 </div>
               )}
             </div>
@@ -598,7 +624,7 @@ _Envoyé depuis cleannet-tombes.vercel.app_`
               {prestations.includes("photos")
                 ? "📸 Les photos avant/après vous seront envoyées par SMS et email dans les 24h suivant chaque intervention."
                 : "🌿 Nettoyage de la pierre et désherbage sont inclus à chaque intervention."}
-              {formule && prixParMois(formule) !== null && " Votre abonnement est sans engagement et résiliable à tout moment."}
+              {formule && rythmePrelevement(formule) && " Votre abonnement est sans engagement et résiliable à tout moment."}
             </div>
 
             <button onClick={handleSubmit} disabled={sending} style={{ width: "100%", background: sending ? C.muted : formule?.id === "ponctuel" ? "#25D366" : C.sage, color: C.white, border: "none", borderRadius: 4, padding: "14px", fontSize: 15, fontWeight: 600, cursor: sending ? "not-allowed" : "pointer", fontFamily: "system-ui" }}>
