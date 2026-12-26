@@ -24,12 +24,19 @@ const PRESTATIONS = [
   { id: "photos", icon: "📸", label: "Photos avant/après", desc: "Rapport photo envoyé par SMS ou email après chaque intervention" },
 ];
 
+// Tarifs par intervention de Michael, confirmés le 26 décembre 2026. Pas de formule annuelle : le ponctuel à 95 € couvre l'intervention unique, notamment pour la Toussaint.
+// Plus les passages sont fréquents, moins chaque intervention coûte cher.
 const FORMULES = [
-  { id: "ponctuel", label: "Ponctuel", desc: "Une seule intervention", prix: 49, badge: null },
-  { id: "mensuel", label: "Mensuel", desc: "1 intervention / mois", prix: 39, badge: "Populaire" },
-  { id: "trimestriel", label: "Trimestriel", desc: "1 intervention / trimestre", prix: 29, badge: null },
-  { id: "annuel", label: "Annuel", desc: "1 intervention / an", prix: 19, badge: "Économique" },
+  { id: "ponctuel", label: "Ponctuel (Toussaint)", desc: "Une seule intervention", prix: 95, badge: null },
+  { id: "mensuel", label: "Mensuel", desc: "1 intervention / mois", prix: 50, badge: "Populaire" },
+  { id: "bimestriel", label: "Bimestriel", desc: "1 intervention / 2 mois", prix: 65, badge: null },
+  { id: "trimestriel", label: "Trimestriel", desc: "1 intervention / trimestre", prix: 70, badge: null },
+  { id: "semestriel", label: "Semestriel", desc: "1 intervention / 6 mois", prix: 90, badge: null },
 ];
+
+// Nombre d'interventions par an selon la formule (pour le prix mensuel affiché)
+const PASSAGES_PAR_AN = { mensuel: 12, bimestriel: 6, trimestriel: 4, semestriel: 2 };
+const prixParMois = (f) => PASSAGES_PAR_AN[f.id] ? (f.prix * PASSAGES_PAR_AN[f.id]) / 12 : null;
 
 const CIMETIERES = [
   "Cimetière d'Antibes — Avenue du Docteur Donat",
@@ -123,7 +130,7 @@ function Landing({ onStart, config }) {
       <div style={{ background: C.sageLight, padding: "56px 24px" }}>
         <div style={{ maxWidth: 800, margin: "0 auto" }}>
           <h2 style={{ fontSize: 26, fontWeight: 400, textAlign: "center", marginBottom: 8 }}>Formules d'entretien</h2>
-          <p style={{ color: C.muted, textAlign: "center", fontSize: 14, margin: "0 0 40px", fontFamily: "system-ui" }}>À partir de 19€ par intervention</p>
+          <p style={{ color: C.muted, textAlign: "center", fontSize: 14, margin: "0 0 40px", fontFamily: "system-ui" }}>À partir de {Math.min(...formules.map(f => f.prix))}€ par intervention · Abonnement prélevé chaque mois, sans engagement</p>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: 12 }}>
             {formules.map(f => (
               <div key={f.id} style={{ background: C.white, border: `1px solid ${C.border}`, borderRadius: 6, padding: "20px 16px", textAlign: "center", position: "relative" }}>
@@ -132,11 +139,16 @@ function Landing({ onStart, config }) {
                 <div style={{ fontSize: 12, color: C.muted, fontFamily: "system-ui", marginBottom: 12 }}>{f.desc}</div>
                 <div style={{ fontSize: 24, fontWeight: 700, color: C.sage }}>{f.prix}€</div>
                 <div style={{ fontSize: 11, color: C.muted, fontFamily: "system-ui" }}>par intervention</div>
+                {prixParMois(f) !== null && (
+                  <div style={{ fontSize: 12, color: C.sage, fontFamily: "system-ui", marginTop: 6, fontWeight: 600 }}>
+                    soit {fmt(prixParMois(f))} / mois
+                  </div>
+                )}
               </div>
             ))}
           </div>
           <p style={{ fontSize: 12, color: C.muted, textAlign: "center", marginTop: 20, fontFamily: "system-ui" }}>
-            * Tarifs de base pour nettoyage + désherbage. Fleurs en supplément.
+            * Nettoyage de la pierre et désherbage inclus à chaque intervention. Fleurs et photos avant/après en supplément. Abonnements prélevés chaque mois, sans engagement, résiliables à tout moment.
           </p>
         </div>
       </div>
@@ -414,7 +426,7 @@ _Envoyé depuis cleannet-tombes.vercel.app_`
           <div>🌿 <strong>Formule :</strong> {formule?.label}</div>
           <div>⚰️ <strong>Défunt :</strong> {form.defunt}</div>
           <div>📍 <strong>Cimetière :</strong> {form.cimetiere}</div>
-          <div>📅 <strong>Date souhaitée :</strong> {form.date}</div>
+          <div>📅 <strong>Date souhaitée :</strong> {form.date ? new Date(form.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : ""}</div>
           <div>💶 <strong>Total :</strong> {fmt(total)}</div>
         </div>
         <button onClick={onBack} style={{ background: C.sage, color: C.white, border: "none", borderRadius: 4, padding: "12px 28px", fontWeight: 600, cursor: "pointer", fontFamily: "system-ui" }}>
@@ -439,7 +451,7 @@ _Envoyé depuis cleannet-tombes.vercel.app_`
         {step === 0 && (
           <>
             <h2 style={{ fontSize: 22, fontWeight: 400, margin: "0 0 6px" }}>Choisissez votre formule</h2>
-            <p style={{ color: C.muted, fontSize: 13, margin: "0 0 24px", fontFamily: "system-ui" }}>Ponctuel ou abonnement récurrent</p>
+            <p style={{ color: C.muted, fontSize: 13, margin: "0 0 24px", fontFamily: "system-ui" }}>Intervention unique ou abonnement prélevé chaque mois, sans engagement</p>
             <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 32 }}>
               {FORMULES_DATA.map(f => (
                 <button key={f.id} onClick={() => setFormule(f)} style={{ border: `1.5px solid ${formule?.id === f.id ? C.sage : C.border}`, background: formule?.id === f.id ? C.sageLight : C.white, borderRadius: 6, padding: "14px 18px", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between", textAlign: "left" }}>
@@ -449,7 +461,11 @@ _Envoyé depuis cleannet-tombes.vercel.app_`
                   </div>
                   <div style={{ textAlign: "right" }}>
                     <div style={{ fontSize: 20, fontWeight: 700, color: C.sage }}>{f.prix}€</div>
-                    {f.badge && <div style={{ fontSize: 10, background: C.sage, color: C.white, padding: "2px 8px", borderRadius: 20, fontFamily: "system-ui" }}>{f.badge}</div>}
+                    <div style={{ fontSize: 11, color: C.muted, fontFamily: "system-ui" }}>par intervention</div>
+                    {prixParMois(f) !== null && (
+                      <div style={{ fontSize: 12, color: C.sage, fontFamily: "system-ui", fontWeight: 600 }}>soit {fmt(prixParMois(f))} / mois</div>
+                    )}
+                    {f.badge && <div style={{ fontSize: 10, background: C.sage, color: C.white, padding: "2px 8px", borderRadius: 20, fontFamily: "system-ui", marginTop: 4, display: "inline-block" }}>{f.badge}</div>}
                   </div>
                 </button>
               ))}
@@ -460,7 +476,7 @@ _Envoyé depuis cleannet-tombes.vercel.app_`
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {PRESTATIONS_DATA.map(p => {
                 const active = prestations.includes(p.id);
-                const sup = p.id === "fleurs_naturelles" ? "+15€" : p.id === "fleurs_artificielles" ? "+8€" : p.id === "photos" ? "+5€" : "Inclus";
+                const sup = p.sup ? `+${p.sup}€` : "Inclus";
                 return (
                   <button key={p.id} onClick={() => togglePrestation(p.id)} style={{ border: `1.5px solid ${active ? C.sage : C.border}`, background: active ? C.sageLight : C.white, borderRadius: 6, padding: "12px 16px", cursor: "pointer", display: "flex", alignItems: "center", gap: 12, textAlign: "left" }}>
                     <span style={{ fontSize: 22 }}>{p.icon}</span>
@@ -542,10 +558,8 @@ _Envoyé depuis cleannet-tombes.vercel.app_`
             <div style={{ background: C.white, border: `1px solid ${C.border}`, borderRadius: 6, padding: "20px 22px", marginBottom: 16 }}>
               <p style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "1px", margin: "0 0 14px", fontFamily: "system-ui" }}>Prestation</p>
               {[
-                { label: `Formule ${formule?.label}`, val: fmt(formule?.prix || 0) },
-                ...(prestations.includes("fleurs_naturelles") ? [{ label: "Fleurs naturelles", val: "+8,00 €" }] : []),
-                ...(prestations.includes("fleurs_artificielles") ? [{ label: "Fleurs artificielles", val: "+8,00 €" }] : []),
-                ...(prestations.includes("photos") ? [{ label: "Photos avant/après", val: "+5,00 €" }] : []),
+                { label: `Formule ${formule?.label} (par intervention)`, val: fmt(formule?.prix || 0) },
+                ...PRESTATIONS_DATA.filter(p => p.sup && prestations.includes(p.id)).map(p => ({ label: p.label, val: "+" + fmt(p.sup) })),
               ].map(r => (
                 <div key={r.label} style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 14, fontFamily: "system-ui" }}>
                   <span style={{ color: C.muted }}>{r.label}</span>
@@ -553,9 +567,15 @@ _Envoyé depuis cleannet-tombes.vercel.app_`
                 </div>
               ))}
               <div style={{ borderTop: `1px solid ${C.border}`, marginTop: 10, paddingTop: 10, display: "flex", justifyContent: "space-between", fontSize: 16, fontWeight: 700 }}>
-                <span>Total</span>
+                <span>Total par intervention</span>
                 <span style={{ color: C.sage }}>{fmt(total)}</span>
               </div>
+              {formule && prixParMois(formule) !== null && (
+                <div style={{ display: "flex", justifyContent: "space-between", paddingTop: 6, fontSize: 13, fontFamily: "system-ui" }}>
+                  <span style={{ color: C.muted }}>Prélevé chaque mois (sans engagement)</span>
+                  <span style={{ fontWeight: 600, color: C.sage }}>{fmt((total * PASSAGES_PAR_AN[formule.id]) / 12)} / mois</span>
+                </div>
+              )}
             </div>
             <div style={{ background: C.white, border: `1px solid ${C.border}`, borderRadius: 6, padding: "20px 22px", marginBottom: 24 }}>
               <p style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "1px", margin: "0 0 14px", fontFamily: "system-ui" }}>Détails</p>
@@ -564,7 +584,7 @@ _Envoyé depuis cleannet-tombes.vercel.app_`
                 { label: "Défunt", val: form.defunt },
                 { label: "Cimetière", val: form.cimetiere },
                 { label: "Concession", val: form.concession || "Non précisée" },
-                { label: "Date souhaitée", val: form.date },
+                { label: "Date souhaitée", val: form.date ? new Date(form.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "" },
                 { label: "Prestations", val: prestations.map(id => PRESTATIONS.find(p => p.id === id)?.label).join(", ") },
               ].map(r => (
                 <div key={r.label} style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 13, fontFamily: "system-ui", flexWrap: "wrap", gap: 4 }}>
@@ -575,7 +595,10 @@ _Envoyé depuis cleannet-tombes.vercel.app_`
             </div>
 
             <div style={{ background: C.sageLight, border: `1px solid ${C.sage}30`, borderRadius: 6, padding: "14px 18px", marginBottom: 20, fontSize: 13, color: C.stone, fontFamily: "system-ui", lineHeight: 1.7 }}>
-              📸 Si vous avez sélectionné les photos avant/après, nous vous les enverrons par SMS et email dans les 24h suivant l'intervention.
+              {prestations.includes("photos")
+                ? "📸 Les photos avant/après vous seront envoyées par SMS et email dans les 24h suivant chaque intervention."
+                : "🌿 Nettoyage de la pierre et désherbage sont inclus à chaque intervention."}
+              {formule && prixParMois(formule) !== null && " Votre abonnement est sans engagement et résiliable à tout moment."}
             </div>
 
             <button onClick={handleSubmit} disabled={sending} style={{ width: "100%", background: sending ? C.muted : formule?.id === "ponctuel" ? "#25D366" : C.sage, color: C.white, border: "none", borderRadius: 4, padding: "14px", fontSize: 15, fontWeight: 600, cursor: sending ? "not-allowed" : "pointer", fontFamily: "system-ui" }}>
@@ -756,12 +779,11 @@ function Admin({ onBack }) {
       if (data && Object.keys(data).length > 0) setCfg(data);
       else setCfg({
         formules: [
-          { id:"ponctuel", label:"Ponctuel", desc:"Une seule intervention", prix:49, badge:null },
+          { id:"ponctuel", label:"Ponctuel (Toussaint)", desc:"Une seule intervention", prix:95, badge:null },
           { id:"mensuel", label:"Mensuel", desc:"1 intervention / mois", prix:50, badge:"Populaire" },
           { id:"bimestriel", label:"Bimestriel", desc:"1 intervention / 2 mois", prix:65, badge:null },
           { id:"trimestriel", label:"Trimestriel", desc:"1 intervention / trimestre", prix:70, badge:null },
           { id:"semestriel", label:"Semestriel", desc:"1 intervention / 6 mois", prix:90, badge:null },
-          { id:"annuel", label:"Annuel (Toussaint)", desc:"1 intervention / an", prix:95, badge:"Économique" },
         ],
         prestations: [
           { id:"nettoyage", icon:"🧼", label:"Nettoyage de la pierre", desc:"Démoussage, détartrage et nettoyage complet", sup:null },
@@ -999,7 +1021,7 @@ function Admin({ onBack }) {
                       <div style={{ display:"flex", gap:8, marginTop:12, flexWrap:"wrap" }}>
                         <button onClick={e=>{e.stopPropagation();setNewPassage(p=>({...p,client_id:c.id}));setShowNewPassage(true);setTab("passages");}} style={{ background:C.sageLight, color:C.sage, border:"none", borderRadius:6, padding:"7px 12px", fontSize:12, fontWeight:700, cursor:"pointer" }}>🧹 Passage</button>
                         <button onClick={e=>{e.stopPropagation();setNewPaiement(p=>({...p,client_id:c.id}));setShowNewPaiement(true);setTab("paiements");}} style={{ background:"#EEF3FF", color:"#0057FF", border:"none", borderRadius:6, padding:"7px 12px", fontSize:12, fontWeight:700, cursor:"pointer" }}>💶 Paiement</button>
-                        {["mensuel","bimestriel","trimestriel","semestriel","annuel"].includes(c.formule_code) && (
+                        {["mensuel","bimestriel","trimestriel","semestriel"].includes(c.formule_code) && (
                           <button onClick={async e=>{
                             e.stopPropagation();
                             const r = await fetch("/api/create-subscription", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ formule_code:c.formule_code, nom:c.nom, email:c.email, client_id:c.id }) });
@@ -1288,12 +1310,11 @@ function Admin({ onBack }) {
 
 const DEFAULT_CONFIG = {
   formules: [
-    { id:"ponctuel", label:"Ponctuel", desc:"Une seule intervention", prix:49, badge:null },
+    { id:"ponctuel", label:"Ponctuel (Toussaint)", desc:"Une seule intervention", prix:95, badge:null },
     { id:"mensuel", label:"Mensuel", desc:"1 intervention / mois", prix:50, badge:"Populaire" },
     { id:"bimestriel", label:"Bimestriel", desc:"1 intervention / 2 mois", prix:65, badge:null },
     { id:"trimestriel", label:"Trimestriel", desc:"1 intervention / trimestre", prix:70, badge:null },
     { id:"semestriel", label:"Semestriel", desc:"1 intervention / 6 mois", prix:90, badge:null },
-    { id:"annuel", label:"Annuel (Toussaint)", desc:"1 intervention / an", prix:95, badge:"Économique" },
   ],
   prestations: [
     { id:"nettoyage", icon:"🧼", label:"Nettoyage de la pierre", desc:"Démoussage, détartrage et nettoyage complet", sup:null },
