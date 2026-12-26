@@ -19,11 +19,12 @@ const fmt = (n) => Number(n).toFixed(2).replace(".", ",") + " €";
 const PRESTATIONS = [
   { id: "nettoyage", icon: "🧼", label: "Nettoyage de la pierre", desc: "Démoussage, détartrage et nettoyage complet de la stèle et du monument", sup: null },
   { id: "desherbage", icon: "🌿", label: "Désherbage", desc: "Élimination des mauvaises herbes autour et sous la concession", sup: null },
+  { id: "arrosage", icon: "💧", label: "Arrosage des plantes", desc: "Arrosage des plantes et jardinières présentes sur la concession, à chaque intervention", sup: null },
   { id: "photos", icon: "📸", label: "Photos avant/après", desc: "Rapport photo envoyé par SMS ou email après chaque intervention", sup: null },
   { id: "fleurs_artificielles", icon: "💐", label: "Fleurs artificielles", desc: "Dépôt d'un bouquet de fleurs artificielles de qualité", sup: 10 },
   { id: "fleurs_naturelles", icon: "🌸", label: "Fleurs naturelles", desc: "Dépôt de fleurs fraîches de saison", sup: 15 },
-  { id: "anti_mousse", icon: "🛡️", label: "Traitement anti-mousse", desc: "Produit qui retarde le retour de la mousse et des lichens sur la pierre", sup: 19 },
-  { id: "ravivage", icon: "✍️", label: "Ravivage des inscriptions", desc: "Repeindre les lettres gravées pour les rendre à nouveau lisibles. À partir de 79 €, prix confirmé après photo selon le nombre de lettres", sup: 79, aPartirDe: true },
+  { id: "anti_mousse", icon: "🛡️", label: "Traitement anti-mousse", desc: "Application d'un produit qui retarde le retour de la mousse et des lichens sur la pierre, pour une tombe qui reste propre plus longtemps", sup: 19 },
+  { id: "ravivage", icon: "✍️", label: "Ravivage des inscriptions", desc: "Repeindre les lettres gravées pour les rendre à nouveau lisibles, dans la couleur d'origine. À partir de 79 € jusqu'à 30 lettres, prix confirmé après photo", sup: 79, aPartirDe: true },
 ];
 
 // Tarifs par intervention de Michael, confirmés le 26 décembre 2026. Pas de formule annuelle : le ponctuel à 95 € couvre l'intervention unique, notamment pour la Toussaint.
@@ -153,7 +154,7 @@ function Landing({ onStart, config }) {
                     {f.prix}€ {rythmePrelevement(f)}
                   </div>
                 )}
-                {f.id === "ponctuel" && (
+                {(f.id === "ponctuel" || /ponctuel/i.test(f.label || "")) && (
                   <a
                     href={`https://wa.me/${whatsappNum}?text=${encodeURIComponent(`Bonjour, je souhaite une intervention ponctuelle d'entretien de tombe (${f.prix}€). Pouvez-vous me dire vos disponibilités ? Merci.`)}`}
                     target="_blank" rel="noopener noreferrer"
@@ -166,7 +167,7 @@ function Landing({ onStart, config }) {
             ))}
           </div>
           <p style={{ fontSize: 12, color: C.muted, textAlign: "center", marginTop: 20, fontFamily: "system-ui" }}>
-            * Nettoyage de la pierre, désherbage et photos avant/après inclus à chaque intervention. Fleurs, traitement anti-mousse et ravivage des inscriptions en supplément. Abonnements sans engagement, résiliables à tout moment, prélevés à chaque intervention.
+            * Nettoyage de la pierre, désherbage, arrosage des plantes et photos avant/après inclus à chaque intervention. Fleurs, traitement anti-mousse et ravivage des inscriptions en supplément. Abonnements sans engagement, résiliables à tout moment, prélevés à chaque intervention.
           </p>
         </div>
       </div>
@@ -355,6 +356,8 @@ function Reservation({ onBack, config }) {
 
   const togglePrestation = (id) => setPrestations(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id]);
 
+  const estPonctuel = (f) => !!f && (f.id === "ponctuel" || /ponctuel/i.test(f.label || ""));
+
   const optionsSup = PRESTATIONS_DATA
     .filter(p => p.sup && prestations.includes(p.id))
     .reduce((sum, p) => sum + p.sup, 0);
@@ -370,7 +373,7 @@ function Reservation({ onBack, config }) {
     setSending(true);
     try {
       const prestationsLabel = prestations.map(id => PRESTATIONS_DATA.find(p => p.id === id)?.label).join(", ");
-      const isPonctuel = formule.id === "ponctuel";
+      const isPonctuel = estPonctuel(formule);
 
       if (isPonctuel) {
         // Ponctuel → WhatsApp
@@ -621,11 +624,11 @@ _Envoyé depuis cleannet-tombes.vercel.app_`
               {formule && rythmePrelevement(formule) && " Votre abonnement est sans engagement et résiliable à tout moment."}
             </div>
 
-            <button onClick={handleSubmit} disabled={sending} style={{ width: "100%", background: sending ? C.muted : formule?.id === "ponctuel" ? "#25D366" : C.sage, color: C.white, border: "none", borderRadius: 4, padding: "14px", fontSize: 15, fontWeight: 600, cursor: sending ? "not-allowed" : "pointer", fontFamily: "system-ui" }}>
-              {sending ? "⏳ Chargement..." : formule?.id === "ponctuel" ? "📲 Envoyer ma demande sur WhatsApp →" : "💳 Payer et s'abonner →"}
+            <button onClick={handleSubmit} disabled={sending} style={{ width: "100%", background: sending ? C.muted : estPonctuel(formule) ? "#25D366" : C.sage, color: C.white, border: "none", borderRadius: 4, padding: "14px", fontSize: 15, fontWeight: 600, cursor: sending ? "not-allowed" : "pointer", fontFamily: "system-ui" }}>
+              {sending ? "⏳ Chargement..." : estPonctuel(formule) ? "📲 Envoyer ma demande sur WhatsApp →" : "💳 Payer et s'abonner →"}
             </button>
             <p style={{ fontSize: 12, color: C.muted, textAlign: "center", marginTop: 12, fontFamily: "system-ui" }}>
-              {formule?.id === "ponctuel" ? "Confirmation sous 24h · Paiement à l'intervention" : "Paiement sécurisé par Stripe · Résiliation possible à tout moment"}
+              {estPonctuel(formule) ? "Confirmation sous 24h · Paiement à l'intervention" : "Paiement sécurisé par Stripe · Résiliation possible à tout moment"}
             </p>
           </>
         )}
@@ -808,11 +811,13 @@ function Admin({ onBack }) {
         prestations: [
           { id:"nettoyage", icon:"🧼", label:"Nettoyage de la pierre", desc:"Démoussage, détartrage et nettoyage complet", sup:null },
           { id:"desherbage", icon:"🌿", label:"Désherbage", desc:"Élimination des mauvaises herbes", sup:null },
+    { id:"arrosage", icon:"💧", label:"Arrosage des plantes", desc:"Arrosage des plantes et jardinières à chaque intervention", sup:null },
+          { id:"arrosage", icon:"💧", label:"Arrosage des plantes", desc:"Arrosage des plantes et jardinières à chaque intervention", sup:null },
           { id:"photos", icon:"📸", label:"Photos avant/après", desc:"Rapport photo envoyé par SMS ou email", sup:null },
           { id:"fleurs_artificielles", icon:"💐", label:"Fleurs artificielles", desc:"Dépôt d'un bouquet de fleurs artificielles", sup:10 },
           { id:"fleurs_naturelles", icon:"🌸", label:"Fleurs naturelles", desc:"Dépôt de fleurs fraîches de saison", sup:15 },
-          { id:"anti_mousse", icon:"🛡️", label:"Traitement anti-mousse", desc:"Produit qui retarde le retour de la mousse et des lichens", sup:19 },
-          { id:"ravivage", icon:"✍️", label:"Ravivage des inscriptions", desc:"Repeindre les lettres gravées. À partir de 79 €, prix confirmé après photo", sup:79, aPartirDe:true },
+          { id:"anti_mousse", icon:"🛡️", label:"Traitement anti-mousse", desc:"Application d'un produit qui retarde le retour de la mousse et des lichens sur la pierre, pour une tombe qui reste propre plus longtemps", sup:19 },
+          { id:"ravivage", icon:"✍️", label:"Ravivage des inscriptions", desc:"Repeindre les lettres gravées, dans la couleur d'origine. À partir de 79 € jusqu'à 30 lettres, prix confirmé après photo", sup:79, aPartirDe:true },
         ],
         cimetieres: [
           "Cimetière d'Antibes — Avenue du Docteur Donat",
@@ -1344,8 +1349,8 @@ const DEFAULT_CONFIG = {
     { id:"photos", icon:"📸", label:"Photos avant/après", desc:"Rapport photo envoyé par SMS ou email", sup:null },
     { id:"fleurs_artificielles", icon:"💐", label:"Fleurs artificielles", desc:"Dépôt d'un bouquet de fleurs artificielles", sup:10 },
     { id:"fleurs_naturelles", icon:"🌸", label:"Fleurs naturelles", desc:"Dépôt de fleurs fraîches de saison", sup:15 },
-    { id:"anti_mousse", icon:"🛡️", label:"Traitement anti-mousse", desc:"Produit qui retarde le retour de la mousse et des lichens", sup:19 },
-    { id:"ravivage", icon:"✍️", label:"Ravivage des inscriptions", desc:"Repeindre les lettres gravées. À partir de 79 €, prix confirmé après photo", sup:79, aPartirDe:true },
+    { id:"anti_mousse", icon:"🛡️", label:"Traitement anti-mousse", desc:"Application d'un produit qui retarde le retour de la mousse et des lichens sur la pierre, pour une tombe qui reste propre plus longtemps", sup:19 },
+    { id:"ravivage", icon:"✍️", label:"Ravivage des inscriptions", desc:"Repeindre les lettres gravées, dans la couleur d'origine. À partir de 79 € jusqu'à 30 lettres, prix confirmé après photo", sup:79, aPartirDe:true },
   ],
   cimetieres: [
     "Cimetière d'Antibes — Avenue du Docteur Donat",
