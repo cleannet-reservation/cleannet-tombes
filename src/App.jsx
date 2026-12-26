@@ -407,6 +407,7 @@ _Envoyé depuis cleannet-tombes.vercel.app_`
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             formule_code: formule.id,
+            options: PRESTATIONS_DATA.filter(p => p.sup && prestations.includes(p.id)).map(p => p.id),
             nom: `${form.prenom} ${form.nom}`,
             email: form.email,
             metadata: {
