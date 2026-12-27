@@ -35,6 +35,10 @@ const codeOptionStripe = (p) => {
   return null;
 };
 
+// Anti-mousse et ravivage : travaux ponctuels, payés une seule fois au premier
+// paiement (décision de Michael le 27 décembre 2026). Les fleurs sont à chaque intervention.
+const estOptionUnique = (p) => ["anti_mousse", "ravivage"].includes(codeOptionStripe(p));
+
 const PRESTATIONS = [
   { id: "nettoyage", icon: "🧼", label: "Nettoyage de la pierre", desc: "Démoussage, détartrage et nettoyage complet de la stèle et du monument", sup: null },
   { id: "desherbage", icon: "🌿", label: "Désherbage", desc: "Élimination des mauvaises herbes autour et sous la concession", sup: null },
@@ -186,7 +190,7 @@ function Landing({ onStart, config }) {
             ))}
           </div>
           <p style={{ fontSize: 12, color: C.muted, textAlign: "center", marginTop: 20, fontFamily: "system-ui" }}>
-            * Nettoyage de la pierre, désherbage, arrosage des plantes et photos avant/après inclus à chaque intervention. Fleurs, traitement anti-mousse et ravivage des inscriptions en supplément. Abonnements sans engagement, résiliables à tout moment, prélevés à chaque intervention.
+            * Nettoyage de la pierre, désherbage, arrosage des plantes et photos avant/après inclus à chaque intervention. Fleurs en supplément à chaque intervention. Traitement anti-mousse et ravivage des inscriptions en supplément, payés une seule fois. Abonnements sans engagement, résiliables à tout moment, prélevés à chaque intervention.
           </p>
         </div>
       </div>
@@ -377,10 +381,15 @@ function Reservation({ onBack, config }) {
 
   const estPonctuel = (f) => !!f && (f.id === "ponctuel" || /ponctuel/i.test(f.label || ""));
 
-  const optionsSup = PRESTATIONS_DATA
-    .filter(p => p.sup && prestations.includes(p.id))
-    .reduce((sum, p) => sum + p.sup, 0);
-  const total = formule ? formule.prix + optionsSup : 0;
+  const optionsChoisies = PRESTATIONS_DATA.filter(p => p.sup && prestations.includes(p.id));
+  // Options à chaque intervention (fleurs) : dans le total récurrent.
+  // Options uniques (anti-mousse, ravivage) : payées une seule fois au premier paiement.
+  const optionsRecurrentes = optionsChoisies.filter(p => !estOptionUnique(p));
+  const optionsUniques = optionsChoisies.filter(estOptionUnique);
+  const supRecurrent = optionsRecurrentes.reduce((sum, p) => sum + p.sup, 0);
+  const supUnique = optionsUniques.reduce((sum, p) => sum + p.sup, 0);
+  const total = formule ? formule.prix + supRecurrent : 0;
+  const totalPremierPaiement = total + supUnique;
 
   const canNext = () => {
     if (step === 0) return !!formule && prestations.length > 0;
@@ -412,7 +421,7 @@ ${form.concession ? `Concession : ${form.concession}` : ""}
 🌿 *Formule :* ${formule.label} — ${formule.prix}€
 ✅ *Prestations :* ${prestationsLabel}
 📅 *Date souhaitée :* ${form.date}
-💶 *Total :* ${fmt(total)}
+💶 *Total :* ${fmt(totalPremierPaiement)}
 ${form.note ? `📝 *Notes :* ${form.note}` : ""}
 
 _Envoyé depuis cleannet-tombes.vercel.app_`
@@ -470,7 +479,7 @@ _Envoyé depuis cleannet-tombes.vercel.app_`
           <div>⚰️ <strong>Défunt :</strong> {form.defunt}</div>
           <div>📍 <strong>Cimetière :</strong> {form.cimetiere}</div>
           <div>📅 <strong>Date souhaitée :</strong> {form.date ? new Date(form.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : ""}</div>
-          <div>💶 <strong>Total :</strong> {fmt(total)}</div>
+          <div>💶 <strong>Total :</strong> {fmt(totalPremierPaiement)}</div>
         </div>
         <button onClick={onBack} style={{ background: C.sage, color: C.white, border: "none", borderRadius: 4, padding: "12px 28px", fontWeight: 600, cursor: "pointer", fontFamily: "system-ui" }}>
           Retour à l'accueil
@@ -519,7 +528,7 @@ _Envoyé depuis cleannet-tombes.vercel.app_`
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {PRESTATIONS_DATA.map(p => {
                 const active = prestations.includes(p.id);
-                const sup = p.sup ? (p.aPartirDe ? `dès +${p.sup}€` : `+${p.sup}€`) : "Inclus";
+                const sup = p.sup ? ((p.aPartirDe || codeOptionStripe(p) === "ravivage" ? `dès +${p.sup}€` : `+${p.sup}€`) + (estOptionUnique(p) ? " une seule fois" : "")) : "Inclus";
                 return (
                   <button key={p.id} onClick={() => togglePrestation(p.id)} style={{ border: `1.5px solid ${active ? C.sage : C.border}`, background: active ? C.sageLight : C.white, borderRadius: 6, padding: "12px 16px", cursor: "pointer", display: "flex", alignItems: "center", gap: 12, textAlign: "left" }}>
                     <span style={{ fontSize: 22 }}>{p.icon}</span>
@@ -602,7 +611,8 @@ _Envoyé depuis cleannet-tombes.vercel.app_`
               <p style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: "1px", margin: "0 0 14px", fontFamily: "system-ui" }}>Prestation</p>
               {[
                 { label: `Formule ${formule?.label} (par intervention)`, val: fmt(formule?.prix || 0) },
-                ...PRESTATIONS_DATA.filter(p => p.sup && prestations.includes(p.id)).map(p => ({ label: p.label, val: (p.aPartirDe ? "dès +" : "+") + fmt(p.sup) })),
+                ...optionsRecurrentes.map(p => ({ label: `${p.label} (à chaque intervention)`, val: "+" + fmt(p.sup) })),
+                ...optionsUniques.map(p => ({ label: `${p.label} (payé une seule fois)`, val: (p.aPartirDe || codeOptionStripe(p) === "ravivage" ? "dès +" : "+") + fmt(p.sup) })),
               ].map(r => (
                 <div key={r.label} style={{ display: "flex", justifyContent: "space-between", padding: "5px 0", fontSize: 14, fontFamily: "system-ui" }}>
                   <span style={{ color: C.muted }}>{r.label}</span>
@@ -613,6 +623,12 @@ _Envoyé depuis cleannet-tombes.vercel.app_`
                 <span>Total par intervention</span>
                 <span style={{ color: C.sage }}>{fmt(total)}</span>
               </div>
+              {supUnique > 0 && rythmePrelevement(formule) && (
+                <div style={{ display: "flex", justifyContent: "space-between", paddingTop: 6, fontSize: 13, fontFamily: "system-ui" }}>
+                  <span style={{ color: C.muted }}>Premier paiement (avec les options uniques)</span>
+                  <span style={{ fontWeight: 600, color: C.sage }}>{fmt(totalPremierPaiement)}</span>
+                </div>
+              )}
               {formule && rythmePrelevement(formule) && (
                 <div style={{ display: "flex", justifyContent: "space-between", paddingTop: 6, fontSize: 13, fontFamily: "system-ui" }}>
                   <span style={{ color: C.muted }}>Prélèvement (sans engagement)</span>

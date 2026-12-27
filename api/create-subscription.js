@@ -8,13 +8,15 @@ const PRICE_IDS = {
   semestriel:   "price_1UMZnF2fqq0knYo0ThqIBE4c",
 };
 
-// Options payantes : montant en euros par intervention, ajouté à l'abonnement
-// avec le même rythme de prélèvement que la formule choisie.
+// Options payantes : montant en euros.
+// - Fleurs : à chaque intervention, ajoutées à l'abonnement au même rythme que la formule.
+// - Anti-mousse et ravivage : travaux ponctuels, payés une seule fois au premier
+//   paiement (décision de Michael le 27 décembre 2026), pas à chaque prélèvement.
 const OPTIONS = {
-  fleurs_artificielles: { nom: "Fleurs artificielles", montant: 10 },
-  fleurs_naturelles:    { nom: "Fleurs naturelles", montant: 15 },
-  anti_mousse:          { nom: "Traitement anti-mousse", montant: 19 },
-  ravivage:             { nom: "Ravivage des inscriptions (à partir de, jusqu'à 30 lettres)", montant: 79 },
+  fleurs_artificielles: { nom: "Fleurs artificielles", montant: 10, unique: false },
+  fleurs_naturelles:    { nom: "Fleurs naturelles", montant: 15, unique: false },
+  anti_mousse:          { nom: "Traitement anti-mousse (payé une seule fois)", montant: 19, unique: true },
+  ravivage:             { nom: "Ravivage des inscriptions (payé une seule fois, à partir de, jusqu'à 30 lettres)", montant: 79, unique: true },
 };
 
 export default async function handler(req, res) {
@@ -44,15 +46,17 @@ export default async function handler(req, res) {
     for (const code of options) {
       const option = OPTIONS[code];
       if (!option) continue;
-      lineItems.push({
-        price_data: {
-          currency: "eur",
-          product_data: { name: option.nom },
-          unit_amount: Math.round(option.montant * 100),
-          recurring: { interval: recurring.interval, interval_count: recurring.interval_count },
-        },
-        quantity: 1,
-      });
+      const priceData = {
+        currency: "eur",
+        product_data: { name: option.nom },
+        unit_amount: Math.round(option.montant * 100),
+      };
+      // Option unique (anti-mousse, ravivage) : pas de "recurring",
+      // Stripe la facture une seule fois sur la première facture.
+      if (!option.unique) {
+        priceData.recurring = { interval: recurring.interval, interval_count: recurring.interval_count };
+      }
+      lineItems.push({ price_data: priceData, quantity: 1 });
     }
 
     // Créer la session de paiement pour l'abonnement
