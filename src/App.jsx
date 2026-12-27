@@ -16,6 +16,25 @@ const C = {
 
 const fmt = (n) => Number(n).toFixed(2).replace(".", ",") + " €";
 
+// Codes d'options reconnus par l'API Stripe (api/create-subscription.js).
+// L'admin peut créer des prestations avec des identifiants automatiques
+// (ex. "p1798323547201") ou des identifiants décalés par rapport au libellé :
+// on retrouve donc le code Stripe depuis le libellé, pas seulement l'id.
+const codeOptionStripe = (p) => {
+  const codes = ["fleurs_artificielles", "fleurs_naturelles", "anti_mousse", "ravivage"];
+  if (codes.includes(p.id)) {
+    // Vérifier que le libellé correspond bien à l'id (cas des ids décalés dans l'admin)
+    const mots = { fleurs_artificielles: /artificielle/i, fleurs_naturelles: /naturelle|fraîche/i, anti_mousse: /anti-mousse/i, ravivage: /ravivage/i };
+    if (mots[p.id].test(p.label || "")) return p.id;
+  }
+  const label = (p.label || "").toLowerCase();
+  if (/artificielle/.test(label)) return "fleurs_artificielles";
+  if (/naturelle|fraîche/.test(label)) return "fleurs_naturelles";
+  if (/anti-mousse/.test(label)) return "anti_mousse";
+  if (/ravivage/.test(label)) return "ravivage";
+  return null;
+};
+
 const PRESTATIONS = [
   { id: "nettoyage", icon: "🧼", label: "Nettoyage de la pierre", desc: "Démoussage, détartrage et nettoyage complet de la stèle et du monument", sup: null },
   { id: "desherbage", icon: "🌿", label: "Désherbage", desc: "Élimination des mauvaises herbes autour et sous la concession", sup: null },
@@ -407,7 +426,7 @@ _Envoyé depuis cleannet-tombes.vercel.app_`
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             formule_code: formule.id,
-            options: PRESTATIONS_DATA.filter(p => p.sup && prestations.includes(p.id)).map(p => p.id),
+            options: PRESTATIONS_DATA.filter(p => p.sup && prestations.includes(p.id)).map(codeOptionStripe).filter(Boolean),
             nom: `${form.prenom} ${form.nom}`,
             email: form.email,
             metadata: {
